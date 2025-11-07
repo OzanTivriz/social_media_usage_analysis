@@ -1,0 +1,324 @@
+---
+title: "Social Media and Mental Health Balance Analysis"
+author: "Ozan Tivriz"
+date: "2025-11-07"
+output: html_document
+---
+
+This is an analysis of social media and mental health balance, focusing on how 
+users’ behaviors — such as screen time, sleep patterns, and stress levels — are
+related to their mental well-being.
+
+## Importing Data
+
+First and most, we load the libiraries that we will use. Tidyverse is
+general analysis package, confli  cted helps us escape conflictions and
+scales for readable grafic scales. Finally, the reshape2 package is loaded
+for heatmap analysis and janitor package for cleaning.
+```{r, echo=FALSE,warning=FALSE,message=FALSE,results='hide'}
+knitr::opts_knit$set(root.dir = "C:/Users/Ozan Tivriz/Desktop/data")
+knitr::opts_chunk$set(echo = TRUE)
+Sys.setlocale("LC_TIME", "English_United States")
+```
+
+```{r packages, message=FALSE, warning=FALSE}
+library(tidyverse)
+library(janitor)
+library(reshape2)
+
+```
+
+And importing data.
+```{r import, message=FALSE,warning=FALSE}
+social_media <- read.csv("socail_media/Mental_Health_and_Social_Media_Balance_Dataset.csv")
+```
+
+## Cleaning
+
+We clean the column names with the help of janitor package.
+```{r clean names, message=FALSE,warning=FALSE}
+social_media_v2 <- social_media %>%
+  clean_names()
+```
+
+Column names are still a bit odd. So we do the rest with hand.
+```{r rename column, warning=FALSE,message=FALSE}
+social_media_v2 <- social_media_v2 %>% 
+  rename(
+    screen_time = daily_screen_time_hrs,
+    sleep_quality = sleep_quality_1_10,
+    stress_level = stress_level_1_10,
+    detox_days = days_without_social_media,
+    exercise_days = exercise_frequency_week,
+    happiness_index = happiness_index_1_10,
+    platform = social_media_platform
+  )
+```
+
+
+### Data Integrity Issue: Inconsistent Time Scales
+
+The dataset includes a variable showing the total number of days without social
+media (detox days).
+However, the total observation period or the ratio between detox days and social
+media usage days is not provided.
+For example, one user might have 1 detox day and use social media for 365 days,
+while another might have 100 detox days and 200 social media usage days.
+Since both are recorded as total detox days without a proportional context,
+this variable cannot be directly compared with weekly measures such as
+`exercise_frequency_week`.
+
+Therefore, for consistency and interpretability, this variable is treated
+as a **weekly metric** in this analysis.
+Otherwise, it would lead to inconsistent and misleading results.
+
+
+While we assume that is weekly frequency, a people with more than 6 detox days 
+are not able to use social media.
+```{r detox cleaning, message=FALSE,warning=FALSE}
+social_media_v2 <- social_media_v2 %>% 
+  filter(detox_days<7)
+```
+
+Creating a vector for social media graphic colours.
+```{r social media colors, message=FALSE,warning=FALSE}
+platform_colour <- c(
+  "Facebook" = "#1877F2",
+  "Instagram"  = "#C13584",
+  "LinkedIn" = "#0A66C2",
+  "TikTok" = "#25F4EE",
+  "X (Twitter)" = "#0AB9F0",
+  "YouTube" = "#FF0000"
+)
+```
+
+We also create many different data frames but for the purpos of readability, I
+will not include all of them. Here is an example one of them.
+```{r time platform, message=FALSE, warning=FALSE}
+screen_time_platform <- social_media_v2 %>% 
+  group_by(platform) %>% 
+  summarise(
+    mean_screen_time = mean(screen_time),
+    med_screen_time = median(screen_time)
+  )
+```
+```{r age platform, warning=FALSE,message=FALSE, echo=FALSE}
+age_platform <- social_media_v2 %>% 
+  group_by(platform) %>% 
+  summarise(
+    mean_age = mean(age),
+    med_age = median(age)
+  )
+```
+```{r exercise platform, message=FALSE,warning=FALSE,echo=FALSE}
+exercise_platform <- social_media_v2 %>% 
+  group_by(platform) %>% 
+  summarise(
+    mean_exercise = mean(exercise_days),
+    med_exercise  = median(exercise_days)
+  )
+```
+
+## Analysis
+
+Distribution of gender for each social media platform.
+```{r gender platform graph, warning=FALSE,message=FALSE,echo=FALSE}
+ggplot(social_media_v2) +
+  geom_bar(aes(x = platform, fill=gender), position = "dodge")+
+  theme_minimal()+
+  labs(
+    title = "Platform Users by Gender",
+    x = "Platform",
+    y = "Count",
+    fill = "Gender"
+  )+
+  scale_fill_manual(values = c("Male" = "#7CB9E8",
+                               "Female" = "pink",
+                               "Other" = "gray"))
+```
+
+Screen time summary for each platform. We see that most time spend social media 
+platform is 'Instagram'.
+```{r screen time platform graph, echo=FALSE,warning=FALSE,message=FALSE}
+ggplot(screen_time_platform, aes(x = platform, y= mean_screen_time, fill = platform)) +
+  geom_bar(stat = "identity") + 
+  geom_point(aes(y = med_screen_time), size = 2, color = "black") +
+  theme_minimal() +
+  scale_fill_manual(values = platform_colour) +
+  geom_text(aes(y = med_screen_time, label = med_screen_time), vjust = 2) +
+  labs (
+    title = "Screen Time per Platform",
+    x = "Social Media Platform",
+    y = "Mean Screen Time"
+  ) +
+  theme(legend.position = "none")
+```
+
+Age summary for each platform.
+```{r age platform graph, message=FALSE,warning=FALSE,echo=FALSE}
+ggplot(age_platform, aes(x = platform, y= mean_age, fill = platform)) +
+  geom_bar(stat = "identity") + 
+  geom_point(aes(y = med_age), size = 2, color = "black") +
+  theme_minimal() +
+  scale_fill_manual(values = platform_colour) +
+  geom_text(aes(y = med_age, label = med_age), vjust = 2.5) +
+  labs (
+    title = "Age per Platform",
+    x = "Social Media Platform",
+    y = "Mean Age"
+  ) +
+  theme(legend.position = "none")
+```
+
+Excercise days summary divided by each platform.
+```{r excercise platform graph, warning=FALSE,message=FALSE,echo=FALSE}
+ggplot(exercise_platform, aes(x = platform, y= mean_exercise, fill = platform)) +
+  geom_bar(stat = "identity") + 
+  geom_point(aes(y = med_exercise), size = 2, color = "black") +
+  theme_minimal() +
+  scale_fill_manual(values = platform_colour) +
+  geom_text(aes(y = med_exercise, label = med_exercise), vjust = 2.5) +
+  labs (
+    title = "Excercise Frequency per Platform",
+    x = "Social Media Platform",
+    y = "Mean Exercise Frequency"
+  ) +
+  theme(legend.position = "none")
+```
+
+We created an data frame in background that only includes screen time, sleep
+quality, stress level, excercise frequency and happiness index column and named 
+it cor_df.
+```{r cor df, message=FALSE, warning=FALSE}
+cor_df <- social_media_v2 %>% 
+  select(screen_time, sleep_quality, stress_level, detox_days, exercise_days, happiness_index)
+
+```
+
+Renaming column names for better visualization output.
+```{r cor df rename, message=FALSE,warning=FALSE}
+cor_df <- cor_df %>% 
+  rename(
+    ScreenTime = screen_time,
+    SleepQuality = sleep_quality,
+    StressLevel = stress_level,
+    DetoxDays = detox_days,
+    ExerciseDays = exercise_days,
+    HappinessScore = happiness_index
+  )
+```
+
+We melt the correlation data frame for easier interpretation.
+```{r melt correlation, message=FALSE,warning=FALSE}
+melted_cor <- melt(cor(cor_df[,c("ScreenTime",
+                                 "SleepQuality",
+                                 "StressLevel",
+                                 "DetoxDays",
+                                 "ExerciseDays",
+                                 "HappinessScore")],
+                       use = "complete.obs"))
+```
+
+This heatmap shows the correlations between screen time, sleep quality, stress 
+level, detox days, excercise frequency and happiness score.
+```{r corr heatmap, message=FALSE,warning=FALSE,echo=FALSE}
+ggplot(melted_cor, aes(Var1, Var2, fill=value)) +
+  geom_tile()+
+  geom_text(aes(label = round(value,2)),color="black", size= 4) +
+  scale_fill_gradient2(low = "red", mid = "white", high= "red", midpoint = 0) +
+  theme_minimal()+
+  theme(legend.position = "none")+
+  labs(
+    title = "Correlation Heatmap",
+    x = " ",
+    y = " "
+  )
+```
+
+Line chart of screen time vs happiness, sleep and stress.
+```{r line chart screen time, message=FALSE,warning=FALSE,echo=FALSE}
+ggplot()+
+  geom_smooth(data = social_media_v2, aes(x = screen_time,
+                                          y = happiness_index,
+                                          color = "Happiness Index"),
+              se = FALSE, size = 1.3) +
+  geom_smooth(data = social_media_v2, aes(x = screen_time,
+                                          y = stress_level,
+                                          color = "Stress Level"),
+              se = FALSE, size = 1.3) +
+  geom_smooth(data=social_media_v2, aes(x = screen_time,
+                                        y  =sleep_quality,
+                                        color = "Sleep Quality"),
+              se = FALSE, size =1.3)+
+  theme_minimal()+
+  labs(
+    title = "Screen Time vs Well-Being Metrics",
+    x = "Screen Time",
+    y = "Score 0-10",
+    colour = "Metrics"
+  ) +
+  geom_text(data = data.frame(
+    screen_time = c(max(social_media_v2$screen_time),
+                    max(social_media_v2$screen_time),
+                    max(social_media_v2$screen_time)),
+    score = c (4,9,2.9),
+    label = c ("Happiness", "Stress", "Sleep"),
+    color = c ("Happiness Index","Stress Level","Sleep Quality")
+  ),
+  aes(x = screen_time, y= score, label=label, color = color),
+  hjust = 0.7)+
+  theme(legend.position = "none")+
+  scale_y_continuous(
+    limits = c(0,10),
+    breaks = seq(0,10,2)
+  )
+```
+
+Line chart that shows the relationship between 'Sleep Quality' and 'Stress and
+Happiness'.
+```{r sleep quality line, warning=FALSE,message=FALSE,echo=FALSE}
+ggplot()+
+  geom_smooth(data = social_media_v2, aes(x = sleep_quality,
+                                          y = happiness_index,
+                                          color = "Happiness Index"),
+              se = FALSE, size = 1.3) +
+  geom_smooth(data = social_media_v2, aes(x = sleep_quality,
+                                          y = stress_level,
+                                          color = "Stress Level"),
+              se = FALSE, size = 1.3) +
+  theme_minimal()+
+  labs(
+    title = "Sleep Quality vs Happiness and Stress",
+    x = "Sleep Quality",
+    y = "Score 0-10",
+    colour = "Metrics"
+  ) +
+  geom_text(data = data.frame(
+    sleep_quality = c(max(social_media_v2$sleep_quality),
+                    max(social_media_v2$sleep_quality)),
+    score = c (9,4),
+    label = c ("Happiness", "Stress"),
+    color = c ("Happiness Index","Stress Level")
+  ),
+  aes(x = sleep_quality, y= score, label=label, color = color),
+  hjust = 0.7)+
+  theme(legend.position = "none")+
+  scale_y_continuous(
+    limits = c(0,10),
+    breaks = seq(0,10,2)
+  )
+```
+
+
+## Conclusion
+
+\* Instagram is the most time spend social media platform.
+
+\* x (Twitter) has the youngest users of social media platforms.
+
+\* TikTok and YouTube users are more likely to excercise 3 times a week.
+
+\* Spending more time on social media is associated with lower happiness and
+sleep quality, and higher stress levels.
+
+\* Better sleep quality is linked to higher happiness and lower stress levels.
